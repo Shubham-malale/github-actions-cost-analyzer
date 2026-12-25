@@ -93,7 +93,7 @@ def export(result, stream):
         writer.writerow([name,row["gross"],row["discount"],row["net"]])
 
 
-if __name__ == "__main__":
+def main(argv=None):
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("report")
     cli.add_argument("--group",choices=["repository","sku","date","organization","workflow_path"], default="repository")
@@ -104,7 +104,7 @@ if __name__ == "__main__":
     cli.add_argument("--until",type=date.fromisoformat)
     cli.add_argument("--compare", metavar="PREVIOUS_CSV")
     cli.add_argument("--strict",action="store_true",help="Reject net amount discrepancies")
-    a = cli.parse_args()
+    a = cli.parse_args(argv)
     try:
         if a.budget is not None and a.budget < 0:
             cli.error("Invalid budget")
@@ -138,6 +138,11 @@ if __name__ == "__main__":
             if not a.budget.is_finite() or a.budget < 0:
                 cli.error("Invalid budget")
             if Decimal(result["total"]["net"]) > a.budget:
-                raise SystemExit(1)
+                return 1
+        return 0
     except (ValueError,OSError,csv.Error) as error:
         cli.error(str(error))
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

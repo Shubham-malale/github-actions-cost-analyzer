@@ -1,0 +1,29 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "github-actions-cost-analyzer"
+version = "0.1.1"
+description = "Offline CLI and GitHub Action to analyze GitHub Actions billing CSVs, compare periods, and enforce budgets."
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.10"
+keywords = ["github-actions", "finops", "billing", "cost-analysis", "csv", "cli"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3",
+]
+
+[project.scripts]
+gha-cost = "actions_cost:main"
+
+[tool.setuptools]
+py-modules = ["actions_cost"]
+
+[project.urls]
+Homepage = "https://github.com/Shubham-malale/github-actions-cost-analyzer"
+Issues = "https://github.com/Shubham-malale/github-actions-cost-analyzer/issues"
+Source = "https://github.com/Shubham-malale/github-actions-cost-analyzer"
