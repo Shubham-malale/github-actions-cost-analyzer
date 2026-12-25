@@ -1,0 +1,5 @@
+date,product,sku,repository,organization,gross_amount,discount_amount,net_amount,currency
+2026-01-04,Actions,Linux,web,demo,10.35,3,7.35,USD
+2026-01-04,Actions,Windows,cli,demo,4.20,4.20,0,USD
+2026-01-05,Actions,Linux,web,demo,5.11,1,4.11,USD
+2026-01-05,Packages,Storage,cli,demo,30,0,30,USD
