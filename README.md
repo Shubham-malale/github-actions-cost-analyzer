@@ -1,5 +1,11 @@
 # GitHub Actions Cost Analyzer
 
+[![Project checks](https://github.com/Shubham-malale/github-actions-cost-analyzer/actions/workflows/checks.yml/badge.svg)](https://github.com/Shubham-malale/github-actions-cost-analyzer/actions/workflows/checks.yml)
+[![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue.svg)](https://www.python.org/)
+[![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](https://github.com/Shubham-malale/github-actions-cost-analyzer/blob/main/LICENSE)
+
+[Contributing](https://github.com/Shubham-malale/github-actions-cost-analyzer/blob/main/CONTRIBUTING.md) | [Security](https://github.com/Shubham-malale/github-actions-cost-analyzer/blob/main/SECURITY.md) | [Changelog](https://github.com/Shubham-malale/github-actions-cost-analyzer/blob/main/CHANGELOG.md) | [Code of Conduct](https://github.com/Shubham-malale/github-actions-cost-analyzer/blob/main/CODE_OF_CONDUCT.md)
+
 Find the repositories or SKUs responsible for the largest billable amounts in a GitHub usage CSV. Python 3.10+ with no network access, tokens or third-party dependencies.
 
 ## Reproduce a report
@@ -36,4 +42,4 @@ Exit 0 for success, 1 when net exceeds the optional budget, 2 for invalid input 
 
 ## Contributing
 
-Run the tests and include a small synthetic fixture in any bug report. Never share credentials or real private data. MIT license.
+See [CONTRIBUTING.md](CONTRIBUTING.md), [SECURITY.md](SECURITY.md), and [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md). Run the tests and include a small synthetic fixture in any bug report. Never share credentials or real private data. MIT license.
