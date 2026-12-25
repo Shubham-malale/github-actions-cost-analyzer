@@ -2,45 +2,83 @@
 import argparse
 import csv
 import json
+import re
+from datetime import date
 from collections import defaultdict
 from decimal import Decimal, InvalidOperation
 
 
-def summarize(stream, group="repository"):
-    reader = csv.DictReader(stream)
+def money(raw):
+    value = raw.strip()
+    if not re.fullmatch(r"[+-]?(?:[0-9]{1,15}(?:\.[0-9]{0,12})?|\.[0-9]{1,12})", value):
+        raise ValueError("Use a plain decimal amount")
+    return Decimal(value)
+
+
+def summarize(stream, group="repository", start=None, end=None):
+    if start and end and start > end:
+        raise ValueError("Start must not follow end")
+    reader = csv.DictReader(stream, strict=True)
     fields = reader.fieldnames or []
     required = {"product", group, "gross_amount", "discount_amount", "net_amount"}
+    if start or end:
+        required.add("date")
     missing = required.difference(fields)
     if missing or len(fields) != len(set(fields)):
         raise ValueError("Check duplicate columns or missing fields: " + ", ".join(sorted(missing)))
     buckets = defaultdict(lambda: [Decimal(0)] * 3)
     count = 0
+    mismatches = 0
     currencies = set()
     for row in reader:
         if None in row or None in row.values():
             raise ValueError(f"Malformed CSV near line {reader.line_num}")
         if row["product"].strip().lower() not in ("actions","github actions"):
             continue
-        currencies.add(row.get("currency","").strip().upper())
+        if start or end:
+            day = date.fromisoformat(row["date"].strip())
+            if (start and day < start) or (end and day > end):
+                continue
+        currency = row.get("currency","").strip().upper()
+        if currency and not re.fullmatch("[A-Z]{3}", currency):
+            raise ValueError("Invalid currency code")
+        currencies.add(currency)
         if len(currencies)>1:
             raise ValueError("Separate currencies before totaling")
         bucket = buckets[row[group].strip() or "(unassigned)"]
+        amounts = []
         for i, key in enumerate(("gross_amount","discount_amount","net_amount")):
             try:
-                amount = Decimal(row[key])
-                if not amount.is_finite():
-                    raise InvalidOperation
-            except InvalidOperation:
+                amount = money(row[key])
+            except (InvalidOperation, ValueError):
                 raise ValueError(f"Invalid {key} near line {reader.line_num}") from None
             bucket[i] += amount
+            amounts.append(amount)
+        if amounts[0] - amounts[1] != amounts[2]:
+            mismatches += 1
         count += 1
     if not count:
         raise ValueError("No Actions rows in this report")
     def record(name, amounts):
         return dict(zip(("group","gross","discount","net"), [name]+[format(x,"f") for x in amounts]))
-    return {"rows":count, "currency":currencies.pop() or "report units",
+    return {"rows":count, "currency":currencies.pop() or "report units", "unreconciled_rows":mismatches,
             "total":record("TOTAL",map(sum,zip(*buckets.values()))),
             "groups":[record(key,val) for key,val in sorted(buckets.items(),key=lambda pair:-pair[1][2])]}
+
+
+def compare(current, previous):
+    if current["currency"] != previous["currency"]:
+        raise ValueError("Currency mismatch between reports")
+    def totals(report):
+        return {row["group"]: Decimal(row["net"]) for row in report["groups"]}
+    old, new = totals(previous), totals(current)
+    changes = []
+    for name in sorted(old.keys() | new.keys()):
+        before, after = old.get(name, Decimal(0)), new.get(name, Decimal(0))
+        places = max(2, -before.as_tuple().exponent, -after.as_tuple().exponent)
+        changes.append({"group":name, "previous":format(before,f".{places}f"),
+                        "current":format(after,f".{places}f"), "delta":format(after-before,f".{places}f")})
+    return sorted(changes, key=lambda row: -Decimal(row["delta"]))
 
 
 def export(result, stream):
@@ -59,21 +97,41 @@ if __name__ == "__main__":
     cli.add_argument("--group",choices=["repository","sku","date","organization","workflow_path"], default="repository")
     cli.add_argument("--csv")
     cli.add_argument("--json",action="store_true")
-    cli.add_argument("--budget",type=Decimal)
+    cli.add_argument("--budget",type=money)
+    cli.add_argument("--since",type=date.fromisoformat)
+    cli.add_argument("--until",type=date.fromisoformat)
+    cli.add_argument("--compare", metavar="PREVIOUS_CSV")
+    cli.add_argument("--strict",action="store_true",help="Reject net amount discrepancies")
     a = cli.parse_args()
     try:
+        if a.budget is not None and a.budget < 0:
+            cli.error("Invalid budget")
         with open(a.report, encoding="utf-8-sig",newline="") as data:
-            result = summarize(data,a.group)
+            result = summarize(data,a.group,a.since,a.until)
+        if a.compare:
+            with open(a.compare, encoding="utf-8-sig",newline="") as data:
+                previous = summarize(data,a.group)
+            result["changes"] = compare(result,previous)
+            result["previous_unreconciled_rows"] = previous["unreconciled_rows"]
+        discrepancies = result["unreconciled_rows"] + result.get("previous_unreconciled_rows",0)
+        if discrepancies and a.strict:
+            cli.error("Gross minus discount does not match net. Review the source report.")
         if a.csv:
             with open(a.csv,"x",encoding="utf-8",newline="") as target:
                 export(result,target)
         if a.json:
             print(json.dumps(result,ensure_ascii=True,indent=2))
         else:
+            if discrepancies:
+                print(f"Warning: {discrepancies} unreconciled rows across input reports")
             print(f"{result['rows']} Actions rows | {result['currency']}")
             print("      Gross    Discount          Net    Group")
             for row in [result["total"]]+result["groups"]:
                 print(f"{row['gross']:>11} {row['discount']:>11} {row['net']:>12}    {ascii(row['group'])}")
+            if "changes" in result:
+                print("Net change vs previous (current minus previous)")
+                for row in result["changes"]:
+                    print(f"{row['delta']:>12}    {ascii(row['group'])}")
         if a.budget is not None:
             if not a.budget.is_finite() or a.budget < 0:
                 cli.error("Invalid budget")

@@ -4,6 +4,25 @@ from actions_cost import summarize, export
 
 
 class BillingTests(unittest.TestCase):
+    def test_compare_and_dates(self):
+        from actions_cost import compare
+        from datetime import date
+        current = summarize(io.StringIO(self.data),start=date(2026,1,5))
+        previous = summarize(io.StringIO(self.data),end=date(2026,1,4))
+        self.assertEqual(current["total"]["net"],"4.11")
+        self.assertEqual(compare(current,previous)[-1]["delta"],"-3.24")
+        self.assertRaises(ValueError,compare,current,dict(previous,currency="EUR"))
+
+    def test_mismatch(self):
+        report = summarize(io.StringIO(self.data.replace("7.35","7.99")))
+        self.assertEqual(report["unreconciled_rows"],1)
+
+    def test_added_and_removed(self):
+        from actions_cost import compare
+        current = summarize(io.StringIO(self.data.replace("web","new")))
+        old = summarize(io.StringIO(self.data))
+        self.assertEqual([x["delta"] for x in compare(current,old)],["11.46","0.00","-11.46"])
+
     def setUp(self):
         with open("sample.csv") as f:
             self.data=f.read()
