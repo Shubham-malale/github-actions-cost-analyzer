@@ -1,0 +1,75 @@
+name: GitHub Actions Cost Analyzer
+description: Summarize a GitHub Actions billing CSV locally and optionally enforce a net budget in CI.
+author: Shubham Malale
+branding:
+  icon: dollar-sign
+  color: green
+inputs:
+  report:
+    description: Workspace-relative billing CSV path
+    required: true
+  group:
+    description: Grouping column (repository, sku, date, organization, workflow_path)
+    default: repository
+  budget:
+    description: Optional maximum allowed net spend
+    default: ''
+  since:
+    description: Optional inclusive start date (YYYY-MM-DD)
+    default: ''
+  until:
+    description: Optional inclusive end date (YYYY-MM-DD)
+    default: ''
+  compare:
+    description: Optional workspace-relative baseline CSV path
+    default: ''
+  strict:
+    description: Fail on gross minus discount vs. net discrepancies (true/false)
+    default: 'false'
+runs:
+  using: composite
+  steps:
+    - name: Analyze billing CSV
+      shell: bash
+      env:
+        GCA_REPORT: ${{ inputs.report }}
+        GCA_GROUP: ${{ inputs.group }}
+        GCA_BUDGET: ${{ inputs.budget }}
+        GCA_SINCE: ${{ inputs.since }}
+        GCA_UNTIL: ${{ inputs.until }}
+        GCA_COMPARE: ${{ inputs.compare }}
+        GCA_STRICT: ${{ inputs.strict }}
+      run: |
+        PY=$(command -v python || command -v python3)
+        if [ -z "$PY" ]; then
+          echo "Python 3.10+ is required." >&2
+          exit 2
+        fi
+        exec "$PY" -I - "$GITHUB_ACTION_PATH/actions_cost.py" <<'PY'
+        import os, subprocess, sys
+        from pathlib import Path
+        script = Path(sys.argv[1]).resolve(strict=True)
+        root = Path(os.environ["GITHUB_WORKSPACE"]).resolve(strict=True)
+        def checked(raw):
+            p = Path(raw)
+            if p.anchor or not raw.isprintable():
+                raise ValueError("Path must be relative to GITHUB_WORKSPACE")
+            r = (root / p).resolve(strict=True)
+            if not r.is_relative_to(root) or not r.is_file():
+                raise ValueError("Path must be a regular file inside GITHUB_WORKSPACE")
+            return str(r)
+        strict = os.environ.get("GCA_STRICT", "false").lower()
+        if strict not in ("true", "false"):
+            sys.exit("strict must be true or false")
+        cmd = [sys.executable, "-I", str(script), checked(os.environ["GCA_REPORT"]), "--group", os.environ.get("GCA_GROUP", "repository")]
+        for flag, key in (("--budget", "GCA_BUDGET"), ("--since", "GCA_SINCE"), ("--until", "GCA_UNTIL")):
+            val = os.environ.get(key, "").strip()
+            if val:
+                cmd.extend([flag, val])
+        cmp_path = os.environ.get("GCA_COMPARE", "").strip()
+        if cmp_path:
+            cmd.extend(["--compare", checked(cmp_path)])
+        if strict == "true":
+            cmd.append("--strict")
+        raise SystemExit(subprocess.call(cmd))
+        PY

@@ -4,7 +4,7 @@
 [![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue.svg)](https://www.python.org/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](https://github.com/Shubham-malale/github-actions-cost-analyzer/blob/main/LICENSE)
 
-[Contributing](https://github.com/Shubham-malale/github-actions-cost-analyzer/blob/main/CONTRIBUTING.md) | [Security](https://github.com/Shubham-malale/github-actions-cost-analyzer/blob/main/SECURITY.md) | [Changelog](https://github.com/Shubham-malale/github-actions-cost-analyzer/blob/main/CHANGELOG.md) | [Code of Conduct](https://github.com/Shubham-malale/github-actions-cost-analyzer/blob/main/CODE_OF_CONDUCT.md)
+[Contributing](https://github.com/Shubham-malale/github-actions-cost-analyzer/blob/main/CONTRIBUTING.md) | [Security](https://github.com/Shubham-malale/github-actions-cost-analyzer/blob/main/SECURITY.md) | [Changelog](https://github.com/Shubham-malale/github-actions-cost-analyzer/blob/main/CHANGELOG.md) | [Code of Conduct](https://github.com/Shubham-malale/github-actions-cost-analyzer/blob/main/CODE_OF_CONDUCT.md) | [AGENTS.md](https://github.com/Shubham-malale/github-actions-cost-analyzer/blob/main/AGENTS.md)
 
 Find the repositories or SKUs responsible for the largest billable amounts in a GitHub usage CSV. Python 3.10+ with no network access, tokens or third-party dependencies.
 
@@ -39,6 +39,23 @@ Choose a report with the granularity you need. A summarized report cannot recons
 ## Automation
 
 Exit 0 for success, 1 when net exceeds the optional budget, 2 for invalid input or output conflicts. CSV export refuses existing files. Test with python -m unittest discover -v.
+
+## Install & GitHub Action
+
+~~~sh
+python -m pip install git+https://github.com/Shubham-malale/github-actions-cost-analyzer.git
+gha-cost --help
+~~~
+
+~~~yaml
+- uses: Shubham-malale/github-actions-cost-analyzer@main
+  with:
+    report: billing.csv
+    budget: '25'
+    strict: 'true'
+~~~
+
+(Pin to a release tag or commit SHA in production workflows.)
 
 ## Contributing
 

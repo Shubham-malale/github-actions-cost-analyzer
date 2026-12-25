@@ -24,3 +24,12 @@ jobs:
       - run: python -m unittest discover -v
       - run: python actions_cost.py sample.csv --strict --compare sample.csv --json
       - run: python actions_cost.py sample.csv --since 2026-01-05 --budget 4.11 --csv report.csv
+      - name: Exercise bundled GitHub Action
+        uses: ./
+        with:
+          report: sample.csv
+          compare: sample.csv
+          strict: 'true'
+      - run: |
+          python -m pip install .
+          gha-cost --help
