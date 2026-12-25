@@ -24,8 +24,10 @@ def summarize(stream, group="repository", start=None, end=None):
     if start or end:
         required.add("date")
     missing = required.difference(fields)
-    if missing or len(fields) != len(set(fields)):
-        raise ValueError("Check duplicate columns or missing fields: " + ", ".join(sorted(missing)))
+    if len(fields) != len(set(fields)):
+        raise ValueError("Duplicate CSV columns")
+    if missing:
+        raise ValueError("Missing required fields: " + ", ".join(sorted(missing)))
     buckets = defaultdict(lambda: [Decimal(0)] * 3)
     count = 0
     mismatches = 0
@@ -86,7 +88,7 @@ def export(result, stream):
     writer.writerow(["group","gross","discount","net"])
     for row in result["groups"]:
         name = row["group"]
-        if name.lstrip().startswith(("=","+","-","@")):
+        if name.startswith(("\t", "\r")) or name.lstrip().startswith(("=","+","-","@")):
             name = "'" + name
         writer.writerow([name,row["gross"],row["discount"],row["net"]])
 
