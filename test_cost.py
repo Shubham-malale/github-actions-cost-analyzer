@@ -40,6 +40,15 @@ class BillingTests(unittest.TestCase):
         dest=io.StringIO()
         export(summarize(io.StringIO(self.data.replace("web","=123"))),dest)
         self.assertIn("'=123",dest.getvalue())
+        for payload in ("\t=1+1", "\r=1+1"):
+            dest=io.StringIO()
+            export({"groups":[{"group":payload,"gross":"1","discount":"0","net":"1"}]},dest)
+            self.assertIn("'" + payload, dest.getvalue())
+
+    def test_duplicate_columns_message(self):
+        dup = "product,product,repository,gross_amount,discount_amount,net_amount\n"
+        with self.assertRaisesRegex(ValueError, "Duplicate CSV columns"):
+            summarize(io.StringIO(dup))
 
     def test_invalid(self):
         for data in ("product,sku", self.data.replace("10.35","NaN"),self.data.replace("USD","EUR",1)):
