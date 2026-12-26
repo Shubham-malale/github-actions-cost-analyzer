@@ -26,7 +26,15 @@ python actions_cost.py sample.csv --since 2026-01-05 --until 2026-01-05 --strict
 python actions_cost.py sample.csv --compare sample.csv --group sku --json
 ~~~
 
-The first command selects 4.11 USD. The second compares a report with itself and returns zero changes. Replace the second path with a previous period of equal length and scope. Date filters are inclusive and apply only to the current report. Changes include groups missing from either side with zero spend on that side. CSV exports cover current totals. Use JSON to include deltas.
+The first command selects 4.11 USD. The second compares a report with itself and returns zero changes. Replace the second path with a previous period of equal length and scope. Changes include groups missing from either side with zero spend on that side. CSV exports cover current totals. Use JSON to include deltas.
+
+To compare two periods in one export, pass the same file twice. This compares January 5 with January 4.
+
+~~~sh
+python actions_cost.py sample.csv --since 2026-01-05 --until 2026-01-05 --compare sample.csv --compare-since 2026-01-04 --compare-until 2026-01-04
+~~~
+
+All dates are inclusive. `--since` and `--until` filter the current report. `--compare-since` and `--compare-until` filter the baseline independently. Omit both to use the entire baseline.
 
 Unreconciled rows count exact differences between gross minus discount and reported net, including rounding. Strict mode rejects discrepancies before writing. Use plain decimal values with up to 15 integer and 12 fractional digits.
 
