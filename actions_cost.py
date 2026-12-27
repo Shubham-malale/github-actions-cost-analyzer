@@ -3,7 +3,7 @@ import argparse
 import csv
 import json
 import re
-from datetime import date
+from datetime import date, datetime, timedelta, timezone
 from collections import defaultdict
 from decimal import Decimal, InvalidOperation
 
@@ -15,12 +15,17 @@ def money(raw):
     return Decimal(value)
 
 
+def last_month(today):
+    end = today.replace(day=1) - timedelta(days=1)
+    return end.replace(day=1), end
+
+
 def summarize(stream, group="repository", start=None, end=None):
     if start and end and start > end:
         raise ValueError("Start must not follow end")
     reader = csv.DictReader(stream, strict=True)
     fields = reader.fieldnames or []
-    required = {"product", group, "gross_amount", "discount_amount", "net_amount"}
+    required = {"product", "date" if group == "month" else group, "gross_amount", "discount_amount", "net_amount"}
     if start or end:
         required.add("date")
     missing = required.difference(fields)
@@ -37,7 +42,7 @@ def summarize(stream, group="repository", start=None, end=None):
             raise ValueError(f"Malformed CSV near line {reader.line_num}")
         if row["product"].strip().lower() not in ("actions","github actions"):
             continue
-        if start or end:
+        if start or end or group == "month":
             day = date.fromisoformat(row["date"].strip())
             if (start and day < start) or (end and day > end):
                 continue
@@ -47,7 +52,8 @@ def summarize(stream, group="repository", start=None, end=None):
         currencies.add(currency)
         if len(currencies)>1:
             raise ValueError("Separate currencies before totaling")
-        bucket = buckets[row[group].strip() or "(unassigned)"]
+        label = day.isoformat()[:7] if group == "month" else row[group].strip()
+        bucket = buckets[label or "(unassigned)"]
         amounts = []
         for i, key in enumerate(("gross_amount","discount_amount","net_amount")):
             try:
@@ -96,10 +102,12 @@ def export(result, stream):
 def main(argv=None):
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("report")
-    cli.add_argument("--group",choices=["repository","sku","date","organization","workflow_path"], default="repository")
+    cli.add_argument("--group",choices=["month","repository","sku","date","organization","workflow_path"], default="repository")
     cli.add_argument("--csv")
     cli.add_argument("--json",action="store_true")
     cli.add_argument("--budget",type=money)
+    cli.add_argument("--last-month", action="store_true",
+                     help="Use the last complete calendar month in UTC")
     cli.add_argument("--since",type=date.fromisoformat)
     cli.add_argument("--until",type=date.fromisoformat)
     cli.add_argument("--compare", metavar="PREVIOUS_CSV")
@@ -109,6 +117,10 @@ def main(argv=None):
                      help="Last date to include from --compare")
     cli.add_argument("--strict",action="store_true",help="Reject net amount discrepancies")
     a = cli.parse_args(argv)
+    if a.last_month:
+        if a.since or a.until:
+            cli.error("--last-month cannot be combined with --since or --until")
+        a.since, a.until = last_month(datetime.now(timezone.utc).date())
     if (a.compare_since or a.compare_until) and not a.compare:
         cli.error("--compare-since and --compare-until require --compare")
     try:
@@ -116,6 +128,12 @@ def main(argv=None):
             cli.error("Invalid budget")
         with open(a.report, encoding="utf-8-sig",newline="") as data:
             result = summarize(data,a.group,a.since,a.until)
+        if a.group == "month":
+            result["groups"].sort(key=lambda row: row["group"])
+        if a.last_month:
+            result["period"] = a.since.isoformat()[:7]
+            if not a.json:
+                print("Report month:", result["period"])
         if a.compare:
             with open(a.compare, encoding="utf-8-sig",newline="") as data:
                 previous = summarize(data,a.group,a.compare_since,a.compare_until)

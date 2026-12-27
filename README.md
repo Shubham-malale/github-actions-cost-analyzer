@@ -8,6 +8,23 @@
 
 Find the repositories or SKUs responsible for the largest billable amounts in a GitHub usage CSV. Python 3.10+ with no network access, tokens or third-party dependencies.
 
+## Monthly reports from a billing export
+
+~~~sh
+python actions_cost.py sample.csv --group month --json
+python actions_cost.py billing.csv --last-month --group repository --strict --json
+~~~
+
+The first command groups every included Actions row by calendar month in order. The sample has 11.46 USD net for January 2026. The second automatically selects the previous complete UTC month each time it runs. No API key is required. Supply a fresh export covering the period. Missing months are not assumed to cost zero. An empty period exits 2.
+
+For a recurring report, run the second command from your private scheduler after refreshing billing.csv. For example, on Linux, with the project at /opt/gha and a writable private reports folder, use this crontab entry. It runs on the third day at 06:15 in the scheduler's time zone. A failed report leaves the previous output intact.
+
+~~~cron
+15 6 3 * * cd /opt/gha && umask 077 && python3 actions_cost.py billing.csv --last-month --strict --json > reports/month.tmp && mv reports/month.tmp reports/month.json
+~~~
+
+Do not commit your billing data or publish the report. Budget checks apply to the full filtered period. Baseline dates remain independent.
+
 ## Reproduce a report
 
 ~~~sh
