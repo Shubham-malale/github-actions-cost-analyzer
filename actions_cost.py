@@ -103,8 +103,14 @@ def main(argv=None):
     cli.add_argument("--since",type=date.fromisoformat)
     cli.add_argument("--until",type=date.fromisoformat)
     cli.add_argument("--compare", metavar="PREVIOUS_CSV")
+    cli.add_argument("--compare-since", type=date.fromisoformat, metavar="YYYY-MM-DD",
+                     help="First date to include from --compare")
+    cli.add_argument("--compare-until", type=date.fromisoformat, metavar="YYYY-MM-DD",
+                     help="Last date to include from --compare")
     cli.add_argument("--strict",action="store_true",help="Reject net amount discrepancies")
     a = cli.parse_args(argv)
+    if (a.compare_since or a.compare_until) and not a.compare:
+        cli.error("--compare-since and --compare-until require --compare")
     try:
         if a.budget is not None and a.budget < 0:
             cli.error("Invalid budget")
@@ -112,7 +118,7 @@ def main(argv=None):
             result = summarize(data,a.group,a.since,a.until)
         if a.compare:
             with open(a.compare, encoding="utf-8-sig",newline="") as data:
-                previous = summarize(data,a.group)
+                previous = summarize(data,a.group,a.compare_since,a.compare_until)
             result["changes"] = compare(result,previous)
             result["previous_unreconciled_rows"] = previous["unreconciled_rows"]
         discrepancies = result["unreconciled_rows"] + result.get("previous_unreconciled_rows",0)

@@ -4,6 +4,32 @@ from actions_cost import summarize, export
 
 
 class BillingTests(unittest.TestCase):
+    def test_compare_dates_require_baseline(self):
+        from contextlib import redirect_stderr
+        from actions_cost import main
+
+        with redirect_stderr(io.StringIO()) as error, self.assertRaises(SystemExit):
+            main(["sample.csv", "--compare-until", "2026-01-04"])
+        self.assertIn("require --compare", error.getvalue())
+
+    def test_compare_date_filters(self):
+        import json
+        from contextlib import redirect_stdout
+        from actions_cost import main
+
+        args = ["sample.csv", "--since", "2026-01-05", "--compare", "sample.csv", "--json"]
+        for flags, expected in [
+            ([], "11.46"),
+            (["--compare-since", "2026-01-05"], "4.11"),
+            (["--compare-since", "2026-01-04", "--compare-until", "2026-01-04"], "7.35"),
+        ]:
+            with self.subTest(flags=flags), redirect_stdout(io.StringIO()) as output:
+                main(args + flags)
+                changes = json.loads(output.getvalue())["changes"]
+                web = next(row for row in changes if row["group"] == "web")
+                self.assertEqual(web["current"], "4.11")
+                self.assertEqual(web["previous"], expected)
+
     def test_compare_and_dates(self):
         from actions_cost import compare
         from datetime import date
